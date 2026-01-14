@@ -3,192 +3,248 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Desayunos App - V5 Final</title>
+    <title>Desayunos App - Cloud Sync</title>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    
     <style>
         :root {
             --primary: #f39c12; --secondary: #2c3e50; --success: #27ae60;
-            --danger: #e74c3c; --light: #f4f7f6; --dark: #333;
-            --yape: #742284; /* Color Morado Yape */
+            --danger: #e74c3c; --light: #f4f7f6; --dark: #333; --yape: #742284;
         }
         body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--light); margin: 0; padding: 10px; color: var(--dark); font-size: 16px; }
         .container { max-width: 900px; margin: auto; }
         
-        header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 2px solid #ddd; margin-bottom: 15px; }
+        /* Estilos Login */
+        #auth-container { max-width: 400px; margin: 100px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
         
+        header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 2px solid #ddd; margin-bottom: 15px; }
         .tabs { display: flex; gap: 8px; margin-bottom: 15px; overflow-x: auto; }
         .tab-btn { padding: 12px; border: none; background: #dcdde1; cursor: pointer; border-radius: 8px; font-weight: 600; flex: 1; font-size: 15px; }
         .tab-btn.active { background: var(--secondary); color: white; }
 
         .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 20px; }
-        h3 { margin-top: 0; font-size: 18px; color: var(--secondary); border-bottom: 1px solid #eee; padding-bottom: 8px; }
-
         .pos-grid { display: grid; grid-template-columns: 1fr 340px; gap: 15px; }
         @media (max-width: 800px) { .pos-grid { grid-template-columns: 1fr; } }
         
         .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
-        .product-card { 
-            background: #fff; border: 1px solid #ddd; padding: 15px 5px; text-align: center; 
-            cursor: pointer; border-radius: 10px; font-weight: bold; font-size: 14px;
-        }
-
-        .list-container { max-height: 250px; overflow-y: auto; margin-top: 10px; border: 1px solid #eee; border-radius: 8px; }
-        table { width: 100%; border-collapse: collapse; font-size: 15px; }
-        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .product-card { background: #fff; border: 1px solid #ddd; padding: 15px 5px; text-align: center; cursor: pointer; border-radius: 10px; font-weight: bold; font-size: 14px; }
         
-        /* ETIQUETAS DE PAGO COLORIDAS */
-        .venta-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #f1f1f1; font-size: 14px; align-items: center; }
-        .badge-pago { 
-            font-size: 10px; padding: 3px 8px; border-radius: 12px; color: white; 
-            font-weight: bold; text-transform: uppercase; margin-left: 10px;
-        }
+        .badge-pago { font-size: 10px; padding: 3px 8px; border-radius: 12px; color: white; font-weight: bold; text-transform: uppercase; margin-left: 10px; }
         .badge-yape { background-color: var(--yape); }
         .badge-efectivo { background-color: var(--success); }
         
         .total-display { font-size: 28px; font-weight: bold; text-align: right; margin: 15px 0; color: var(--success); }
-        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 15px; width: 100%; }
+        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 15px; width: 100%; margin-top: 5px; }
         .btn-main { background: var(--success); color: white; }
-        .btn-test { background: #95a5a6; color: white; width: auto; padding: 8px 15px; font-size: 13px; }
+        .btn-logout { background: #95a5a6; color: white; width: auto; padding: 5px 10px; font-size: 12px; }
         
         input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
-        
         .hidden { display: none !important; }
-        
-        .modal-overlay { 
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
-            background: rgba(0,0,0,0.8); display: flex; align-items: center; 
-            justify-content: center; z-index: 9999;
-        }
-        .modal-content { 
-            background: white; padding: 25px; border-radius: 12px; 
-            width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; color: var(--dark);
-        }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 500px; color: var(--dark); }
+        .list-container { max-height: 200px; overflow-y: auto; border: 1px solid #eee; border-radius: 8px; margin-top: 5px; }
+        .venta-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #f1f1f1; font-size: 14px; align-items: center; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <h2 style="margin:0; font-size: 22px;">🍳 Desayunos App</h2>
-        <button class="btn btn-test" onclick="limpiarPruebas()">🗑️ Limpiar Pruebas</button>
-    </header>
-    
-    <div class="tabs">
-        <button class="tab-btn active" onclick="showTab('ventas')">Caja</button>
-        <button class="tab-btn" onclick="showTab('productos')">Menú</button>
-        <button class="tab-btn" onclick="showTab('gastos')">Gastos</button>
-        <button class="tab-btn" onclick="showTab('reportes')">Historial</button>
-    </div>
+<div id="auth-container">
+    <h2>☕ Bienvenid@</h2>
+    <p>Ingresa para sincronizar tus datos</p>
+    <input type="email" id="login-email" placeholder="Correo electrónico">
+    <input type="password" id="login-pass" placeholder="Contraseña">
+    <button class="btn btn-main" onclick="ingresar()">ENTRAR</button>
+    <button class="btn" style="background:var(--secondary); color:white" onclick="registrar()">CREAR CUENTA NUEVA</button>
+</div>
 
-    <div id="ventas" class="tab-content">
-        <div class="pos-grid">
-            <div>
-                <div class="card">
-                    <h3>Seleccionar Productos</h3>
-                    <div id="grid-menu" class="products-grid"></div>
+<div id="app-container" class="hidden">
+    <div class="container">
+        <header>
+            <h2 style="margin:0; font-size: 20px;">🍳 Desayunos App (Cloud)</h2>
+            <div style="text-align: right;">
+                <small id="user-display" style="display:block; margin-bottom:5px"></small>
+                <button class="btn-logout" onclick="cerrarSesion()">Cerrar Sesión</button>
+            </div>
+        </header>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('ventas')">Caja</button>
+            <button class="tab-btn" onclick="showTab('productos')">Menú</button>
+            <button class="tab-btn" onclick="showTab('gastos')">Gastos</button>
+            <button class="tab-btn" onclick="showTab('reportes')">Historial</button>
+        </div>
+
+        <div id="ventas" class="tab-content">
+            <div class="pos-grid">
+                <div>
+                    <div class="card">
+                        <h3>Seleccionar Productos</h3>
+                        <div id="grid-menu" class="products-grid"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Ventas de Hoy</h3>
+                        <div id="lista-ventas-hoy" class="list-container"></div>
+                    </div>
                 </div>
                 <div class="card">
-                    <h3>Ventas de Hoy</h3>
-                    <div id="lista-ventas-hoy" class="list-container"></div>
+                    <h3>Venta Actual</h3>
+                    <div id="carrito-lista" style="min-height: 80px;"></div>
+                    <div class="total-display">S/ <span id="txt-total">0.00</span></div>
+                    <select id="select-pago">
+                        <option value="Efectivo">Efectivo</option>
+                        <option value="Yape">Yape</option>
+                    </select>
+                    <button class="btn btn-main" onclick="finalizarVenta()">REGISTRAR VENTA</button>
+                    <button class="btn" onclick="vaciarCarrito()" style="background:#eee">Vaciar</button>
                 </div>
             </div>
-            
+        </div>
+
+        <div id="productos" class="tab-content hidden">
             <div class="card">
-                <h3>Venta Actual</h3>
-                <div id="carrito-lista" style="min-height: 80px;"></div>
-                <div class="total-display">S/ <span id="txt-total">0.00</span></div>
-                <select id="select-pago">
-                    <option value="Efectivo">Efectivo</option>
-                    <option value="Yape">Yape</option>
-                </select>
-                <button class="btn btn-main" onclick="finalizarVenta()">REGISTRAR VENTA</button>
-                <button class="btn" onclick="vaciarCarrito()" style="background:#eee; margin-top:5px;">Vaciar</button>
+                <h3>Gestionar Menú</h3>
+                <input type="text" id="in-prod-nombre" placeholder="Nombre">
+                <input type="number" id="in-prod-precio" placeholder="Precio (0 = variable)">
+                <button class="btn btn-main" style="background:var(--secondary)" onclick="guardarEnMenu()">Añadir al Menú</button>
+                <table style="margin-top:20px;">
+                    <thead><tr><th>Producto</th><th>Precio</th><th>X</th></tr></thead>
+                    <tbody id="tbody-menu"></tbody>
+                </table>
             </div>
         </div>
-    </div>
 
-    <div id="productos" class="tab-content hidden">
-        <div class="card">
-            <h3>Agregar Nuevo Producto</h3>
-            <input type="text" id="in-prod-nombre" placeholder="Nombre">
-            <input type="number" id="in-prod-precio" placeholder="Precio (0 = variable)">
-            <button class="btn btn-main" style="background:var(--secondary)" onclick="guardarEnMenu()">Guardar</button>
-            <table style="margin-top:20px;">
-                <thead><tr><th>Producto</th><th>Precio</th><th>X</th></tr></thead>
-                <tbody id="tbody-menu"></tbody>
-            </table>
+        <div id="gastos" class="tab-content hidden">
+            <div class="card">
+                <h3>Registrar Gasto</h3>
+                <input type="text" id="in-gasto-desc" placeholder="Descripción">
+                <input type="number" id="in-gasto-monto" placeholder="Monto S/">
+                <button class="btn" style="background:var(--danger); color:white;" onclick="guardarGasto()">Guardar Gasto</button>
+            </div>
+            <div class="card">
+                <h3>Gastos de Hoy</h3>
+                <div id="lista-gastos-hoy" class="list-container"></div>
+            </div>
         </div>
-    </div>
 
-    <div id="gastos" class="tab-content hidden">
-        <div class="card">
-            <h3>Registrar Gasto</h3>
-            <input type="text" id="in-gasto-desc" placeholder="Descripción">
-            <input type="number" id="in-gasto-monto" placeholder="Monto S/">
-            <button class="btn" style="background:var(--danger); color:white;" onclick="guardarGasto()">Registrar Gasto</button>
-        </div>
-        <div class="card">
-            <h3>Gastos de Hoy</h3>
-            <div id="lista-gastos-hoy" class="list-container"></div>
-        </div>
-    </div>
-
-    <div id="reportes" class="tab-content hidden">
-        <div class="card">
-            <h3>Cierre de Caja</h3>
-            <div id="resumen-caja" style="font-size:18px; margin-bottom:15px;"></div>
-            <button class="btn btn-main" onclick="cerrarDia()">CERRAR DÍA Y PDF</button>
-        </div>
-        <div class="card">
-            <h3>Historial de Días</h3>
-            <table>
-                <thead><tr><th>Fecha</th><th>Ganancia</th><th>Acción</th></tr></thead>
-                <tbody id="tbody-historial"></tbody>
-            </table>
+        <div id="reportes" class="tab-content hidden">
+            <div class="card">
+                <h3>Cierre de Caja</h3>
+                <div id="resumen-caja" style="font-size:18px; margin-bottom:15px;"></div>
+                <button class="btn btn-main" onclick="cerrarDia()">CERRAR DÍA Y PDF</button>
+            </div>
+            <div class="card">
+                <h3>Historial en la Nube</h3>
+                <table>
+                    <thead><tr><th>Fecha</th><th>Ganancia</th><th>Acción</th></tr></thead>
+                    <tbody id="tbody-historial"></tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
 
 <div id="modal" class="modal-overlay hidden" onclick="cerrarModal()">
     <div class="modal-content" onclick="event.stopPropagation()">
-        <h3 id="modal-titulo" style="border-bottom: 2px solid var(--primary);"></h3>
-        <div id="modal-cuerpo" style="margin: 15px 0; line-height: 1.6;"></div>
+        <h3 id="modal-titulo"></h3>
+        <div id="modal-cuerpo" style="margin: 15px 0;"></div>
         <button class="btn" onclick="cerrarModal()" style="background: var(--dark); color: white;">Cerrar Detalle</button>
     </div>
 </div>
 
 <script>
-    let db_menu = JSON.parse(localStorage.getItem('db_menu')) || [];
-    let db_ventas = JSON.parse(localStorage.getItem('db_ventas')) || [];
-    let db_gastos = JSON.parse(localStorage.getItem('db_gastos')) || [];
-    let db_historial = JSON.parse(localStorage.getItem('db_historial')) || [];
-    let carrito = [];
+    // CONFIGURACIÓN FIREBASE (Tus datos)
+    const firebaseConfig = {
+      apiKey: "AIzaSyBB60uqGvXRweCPV3cksTryc8_1BmK1rPU",
+      authDomain: "app-desayunos-6249e.firebaseapp.com",
+      projectId: "app-desayunos-6249e",
+      storageBucket: "app-desayunos-6249e.firebasestorage.app",
+      messagingSenderId: "135424006995",
+      appId: "1:135424006995:web:eed3735885210114d61fa6",
+      measurementId: "G-LNXGXD2GGS"
+    };
 
-    function showTab(id) {
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.getElementById(id).classList.remove('hidden');
-        if(event) event.currentTarget.classList.add('active');
-        actualizarTodo();
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentUser = null;
+    let carrito = [];
+    let db_menu = [], db_ventas = [], db_gastos = [], db_historial = [];
+
+    // AUTENTICACIÓN
+    auth.onAuthStateChanged(user => {
+        if (user) {
+            currentUser = user;
+            document.getElementById('auth-container').classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+            document.getElementById('user-display').innerText = user.email;
+            escucharDatos();
+        } else {
+            document.getElementById('auth-container').classList.remove('hidden');
+            document.getElementById('app-container').classList.add('hidden');
+        }
+    });
+
+    async function registrar() {
+        const e = document.getElementById('login-email').value;
+        const p = document.getElementById('login-pass').value;
+        try { await auth.createUserWithEmailAndPassword(e, p); } 
+        catch (err) { alert("Error al registrar: " + err.message); }
     }
 
-    function guardarEnMenu() {
+    async function ingresar() {
+        const e = document.getElementById('login-email').value;
+        const p = document.getElementById('login-pass').value;
+        try { await auth.signInWithEmailAndPassword(e, p); } 
+        catch (err) { alert("Error al ingresar: " + err.message); }
+    }
+
+    function cerrarSesion() { auth.signOut(); }
+
+    // SINCRONIZACIÓN EN TIEMPO REAL
+    function escucharDatos() {
+        const uid = currentUser.uid;
+        // Menú
+        db.collection("users").doc(uid).collection("menu").onSnapshot(snap => {
+            db_menu = snap.docs.map(d => ({id: d.id, ...d.data()}));
+            actualizarInterfaz();
+        });
+        // Ventas de hoy
+        db.collection("users").doc(uid).collection("ventas_hoy").orderBy("timestamp", "desc").onSnapshot(snap => {
+            db_ventas = snap.docs.map(d => d.data());
+            actualizarInterfaz();
+        });
+        // Gastos de hoy
+        db.collection("users").doc(uid).collection("gastos_hoy").orderBy("timestamp", "desc").onSnapshot(snap => {
+            db_gastos = snap.docs.map(d => d.data());
+            actualizarInterfaz();
+        });
+        // Historial
+        db.collection("users").doc(uid).collection("historial").orderBy("timestamp", "desc").onSnapshot(snap => {
+            db_historial = snap.docs.map(d => d.data());
+            actualizarInterfaz();
+        });
+    }
+
+    // FUNCIONES APP (NUBE)
+    async function guardarEnMenu() {
         const n = document.getElementById('in-prod-nombre').value;
         const p = parseFloat(document.getElementById('in-prod-precio').value) || 0;
         if(n) {
-            db_menu.push({ id: Date.now(), nombre: n, precio: p });
-            localStorage.setItem('db_menu', JSON.stringify(db_menu));
+            await db.collection("users").doc(currentUser.uid).collection("menu").add({ nombre: n, precio: p });
             document.getElementById('in-prod-nombre').value = '';
             document.getElementById('in-prod-precio').value = '';
-            actualizarTodo();
         }
     }
 
-    function borrarMenu(id) {
-        db_menu = db_menu.filter(m => m.id !== id);
-        localStorage.setItem('db_menu', JSON.stringify(db_menu));
-        actualizarTodo();
+    async function borrarMenu(id) {
+        await db.collection("users").doc(currentUser.uid).collection("menu").doc(id).delete();
     }
 
     function agregarAlCarrito(nombre, precio) {
@@ -206,157 +262,112 @@
         const div = document.getElementById('carrito-lista');
         div.innerHTML = '';
         let t = 0;
-        carrito.forEach(i => {
-            t += i.precio;
-            div.innerHTML += `<div style="display:flex; justify-content:space-between; padding:5px 0;"><span>${i.nombre}</span><b>S/ ${i.precio.toFixed(2)}</b></div>`;
-        });
+        carrito.forEach(i => { t += i.precio; div.innerHTML += `<div style="display:flex; justify-content:space-between; padding:5px 0;"><span>${i.nombre}</span><b>S/ ${i.precio.toFixed(2)}</b></div>`; });
         document.getElementById('txt-total').innerText = t.toFixed(2);
     }
 
-    function finalizarVenta() {
+    async function finalizarVenta() {
         if(carrito.length === 0) return;
         const t = carrito.reduce((a, b) => a + b.precio, 0);
-        const metodoPago = document.getElementById('select-pago').value;
-        db_ventas.unshift({
+        const pago = document.getElementById('select-pago').value;
+        await db.collection("users").doc(currentUser.uid).collection("ventas_hoy").add({
             hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
             items: [...carrito],
             total: t,
-            pago: metodoPago
+            pago: pago,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
         });
-        localStorage.setItem('db_ventas', JSON.stringify(db_ventas));
-        carrito = [];
-        renderCarrito();
-        actualizarTodo();
+        carrito = []; renderCarrito();
     }
 
-    function vaciarCarrito() { carrito = []; renderCarrito(); }
-
-    function guardarGasto() {
+    async function guardarGasto() {
         const d = document.getElementById('in-gasto-desc').value;
         const m = parseFloat(document.getElementById('in-gasto-monto').value);
         if(d && m) {
-            db_gastos.unshift({ desc: d, monto: m, hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) });
-            localStorage.setItem('db_gastos', JSON.stringify(db_gastos));
-            document.getElementById('in-gasto-desc').value = '';
-            document.getElementById('in-gasto-monto').value = '';
-            actualizarTodo();
+            await db.collection("users").doc(currentUser.uid).collection("gastos_hoy").add({
+                desc: d, monto: m, hora: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            document.getElementById('in-gasto-desc').value = ''; document.getElementById('in-gasto-monto').value = '';
         }
     }
 
-    function actualizarTodo() {
-        const grid = document.getElementById('grid-menu');
-        grid.innerHTML = '';
-        db_menu.forEach(m => {
-            grid.innerHTML += `<div class="product-card" onclick="agregarAlCarrito('${m.nombre}', ${m.precio})">${m.nombre}<br><span style="color:var(--success)">${m.precio === 0 ? 'Var.' : 'S/ '+m.precio.toFixed(2)}</span></div>`;
+    function actualizarInterfaz() {
+        // Grid Ventas
+        const grid = document.getElementById('grid-menu'); grid.innerHTML = '';
+        db_menu.forEach(m => { grid.innerHTML += `<div class="product-card" onclick="agregarAlCarrito('${m.nombre}', ${m.precio})">${m.nombre}<br><span style="color:var(--success)">${m.precio === 0 ? 'Var.' : 'S/ '+m.precio.toFixed(2)}</span></div>`; });
+        
+        // Tabla Admin
+        const tMenu = document.getElementById('tbody-menu'); tMenu.innerHTML = '';
+        db_menu.forEach(m => { tMenu.innerHTML += `<tr><td>${m.nombre}</td><td>S/ ${m.precio.toFixed(2)}</td><td><button onclick="borrarMenu('${m.id}')">❌</button></td></tr>`; });
+        
+        // Ventas Hoy
+        const vHoy = document.getElementById('lista-ventas-hoy'); vHoy.innerHTML = '';
+        db_ventas.forEach((v, i) => {
+            const badge = v.pago === 'Yape' ? 'badge-yape' : 'badge-efectivo';
+            vHoy.innerHTML += `<div class="venta-item"><span><b>${v.hora}</b> <span class="badge-pago ${badge}">${v.pago}</span></span><b>S/ ${v.total.toFixed(2)}</b></div>`;
         });
 
-        const tMenu = document.getElementById('tbody-menu');
-        tMenu.innerHTML = '';
-        db_menu.forEach(m => {
-            tMenu.innerHTML += `<tr><td>${m.nombre}</td><td>S/ ${m.precio.toFixed(2)}</td><td><button onclick="borrarMenu(${m.id})">❌</button></td></tr>`;
-        });
+        // Gastos Hoy
+        const gHoy = document.getElementById('lista-gastos-hoy'); gHoy.innerHTML = '';
+        db_gastos.forEach(g => { gHoy.innerHTML += `<div class="venta-item"><span>${g.desc}</span><b style="color:var(--danger)">- S/ ${g.monto.toFixed(2)}</b></div>`; });
 
-        const vHoy = document.getElementById('lista-ventas-hoy');
-        vHoy.innerHTML = db_ventas.length === 0 ? '<p style="padding:10px; color:#999;">Vacío</p>' : '';
-        db_ventas.forEach((v, idx) => {
-            const claseBadge = v.pago === 'Yape' ? 'badge-yape' : 'badge-efectivo';
-            vHoy.innerHTML += `<div class="venta-item">
-                <span><b>#${db_ventas.length - idx}</b> - ${v.hora} <span class="badge-pago ${claseBadge}">${v.pago}</span></span>
-                <b>S/ ${v.total.toFixed(2)}</b>
-            </div>`;
-        });
-
-        const gHoy = document.getElementById('lista-gastos-hoy');
-        gHoy.innerHTML = db_gastos.length === 0 ? '<p style="padding:10px; color:#999;">Vacío</p>' : '';
-        db_gastos.forEach(g => {
-            gHoy.innerHTML += `<div class="venta-item"><span>${g.desc}</span><b style="color:var(--danger)">- S/ ${g.monto.toFixed(2)}</b></div>`;
-        });
-
+        // Resumen y Historial
         const ing = db_ventas.reduce((a, b) => a + b.total, 0);
         const gas = db_gastos.reduce((a, b) => a + b.monto, 0);
         document.getElementById('resumen-caja').innerHTML = `Ingresos: S/ ${ing.toFixed(2)} | Gastos: S/ ${gas.toFixed(2)}<br><b>Ganancia: S/ ${(ing - gas).toFixed(2)}</b>`;
-
-        const hBody = document.getElementById('tbody-historial');
-        hBody.innerHTML = '';
-        db_historial.forEach((h, i) => {
-            hBody.innerHTML += `<tr><td>${h.fecha}</td><td style="color:green; font-weight:bold;">S/ ${h.ganancia.toFixed(2)}</td><td><button onclick="verHistorial(${i})">👁️ Detalle</button></td></tr>`;
-        });
+        
+        const hBody = document.getElementById('tbody-historial'); hBody.innerHTML = '';
+        db_historial.forEach((h, i) => { hBody.innerHTML += `<tr><td>${h.fecha}</td><td style="color:green; font-weight:bold;">S/ ${h.ganancia.toFixed(2)}</td><td><button onclick="verHistorial(${i})">👁️</button></td></tr>`; });
     }
 
-    function cerrarDia() {
-        if(db_ventas.length === 0 && db_gastos.length === 0) return alert("Nada que cerrar.");
-        if(confirm("¿Cerrar día?")) {
+    async function cerrarDia() {
+        if(db_ventas.length === 0 && db_gastos.length === 0) return alert("Caja vacía");
+        if(confirm("¿Cerrar día y guardar en la nube?")) {
             const ing = db_ventas.reduce((a, b) => a + b.total, 0);
             const gas = db_gastos.reduce((a, b) => a + b.monto, 0);
             const dia = {
                 fecha: new Date().toLocaleDateString(),
                 ingresos: ing, gastos: gas, ganancia: ing - gas,
-                ventas: [...db_ventas], gastosDetalle: [...db_gastos]
+                ventas: [...db_ventas], gastosDetalle: [...db_gastos],
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
             };
-            db_historial.unshift(dia);
-            localStorage.setItem('db_historial', JSON.stringify(db_historial));
+            await db.collection("users").doc(currentUser.uid).collection("historial").add(dia);
             generarPDF(dia);
-            db_ventas = []; db_gastos = [];
-            localStorage.setItem('db_ventas', '[]');
-            localStorage.setItem('db_gastos', '[]');
-            actualizarTodo();
+            
+            // Limpiar hoy en la nube
+            const vDocs = await db.collection("users").doc(currentUser.uid).collection("ventas_hoy").get();
+            vDocs.forEach(d => d.ref.delete());
+            const gDocs = await db.collection("users").doc(currentUser.uid).collection("gastos_hoy").get();
+            gDocs.forEach(d => d.ref.delete());
         }
     }
 
     function generarPDF(d) {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-        doc.setFontSize(16);
-        doc.text("REPORTE DE CIERRE - " + d.fecha, 15, 15);
-        
-        // Tabla de Ventas
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        doc.text("CIERRE CLOUD - " + d.fecha, 15, 15);
         const vData = d.ventas.map(v => [v.hora, v.items.map(i=>i.nombre).join(','), v.pago, "S/ "+v.total.toFixed(2)]);
         doc.autoTable({ head: [['Hora', 'Items', 'Pago', 'Total']], body: vData, startY: 25 });
-        
-        // Espacio para Gastos
-        let finalY = doc.lastAutoTable.finalY + 15;
-        doc.text("DETALLE DE GASTOS:", 15, finalY);
-        const gData = d.gastosDetalle.map(g => [g.hora, g.desc, "S/ "+g.monto.toFixed(2)]);
-        doc.autoTable({ head: [['Hora', 'Descripción', 'Monto']], body: gData, startY: finalY + 5 });
-
-        // Resumen Final al final del PDF
-        finalY = doc.lastAutoTable.finalY + 15;
-        doc.setFontSize(14);
-        doc.text("RESUMEN ECONÓMICO:", 15, finalY);
-        doc.setFontSize(12);
-        doc.text("(+) Ingresos Totales: S/ " + d.ingresos.toFixed(2), 15, finalY + 10);
-        doc.text("(-) Gastos Totales:   S/ " + d.gastos.toFixed(2), 15, finalY + 20);
-        doc.setFont("helvetica", "bold");
-        doc.text("(=) GANANCIA DEL DÍA: S/ " + d.ganancia.toFixed(2), 15, finalY + 32);
-        
+        doc.text("Ganancia Neta: S/ " + d.ganancia.toFixed(2), 15, doc.lastAutoTable.finalY + 15);
         doc.save(`Cierre_${d.fecha}.pdf`);
+    }
+
+    function showTab(id) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.remove('hidden');
+        event.currentTarget.classList.add('active');
     }
 
     function verHistorial(idx) {
         const h = db_historial[idx];
-        document.getElementById('modal-titulo').innerText = "Resumen " + h.fecha;
-        let htm = `<b>Utilidad Total: S/ ${h.ganancia.toFixed(2)}</b><hr>`;
-        htm += `<p>Ingresos: S/ ${h.ingresos.toFixed(2)}</p><p>Gastos: S/ ${h.gastos.toFixed(2)}</p>`;
-        document.getElementById('modal-cuerpo').innerHTML = htm;
+        document.getElementById('modal-titulo').innerText = h.fecha;
+        document.getElementById('modal-cuerpo').innerHTML = `<b>Utilidad: S/ ${h.ganancia.toFixed(2)}</b><br>Ingresos: S/ ${h.ingresos.toFixed(2)}<br>Gastos: S/ ${h.gastos.toFixed(2)}`;
         document.getElementById('modal').classList.remove('hidden');
     }
 
-    function cerrarModal() {
-        document.getElementById('modal').classList.add('hidden');
-    }
-
-    function limpiarPruebas() {
-        if(confirm("¿Borrar todo el historial y ventas? (El menú no se borrará)")) {
-            db_ventas = []; db_gastos = []; db_historial = [];
-            localStorage.setItem('db_ventas', '[]');
-            localStorage.setItem('db_gastos', '[]');
-            localStorage.setItem('db_historial', '[]');
-            actualizarTodo();
-        }
-    }
-
-    actualizarTodo();
+    function cerrarModal() { document.getElementById('modal').classList.add('hidden'); }
+    function vaciarCarrito() { carrito = []; renderCarrito(); }
 </script>
-
 </body>
 </html>
